@@ -1,0 +1,25 @@
+{
+  "enabled": true,
+  "auto_drag": true,
+  "auto_double_click": true,
+  "min_chars": 2,
+  "max_chars": 6000,
+  "drag_threshold_px": 10,
+  "target_lang": "auto",
+  "engine": "auto",
+  "proxy": "auto",
+  "proxy_url": "http://127.0.0.1:7897",
+  "popup_width": 440,
+  "popup_timeout_ms": 0,
+  "show_original": true,
+  "restore_clipboard": true,
+  "transparent_corners": false,
+  "skip_classes": [
+    "Progman",
+    "WorkerW",
+    "Shell_TrayWnd",
+    "Shell_SecondaryTrayWnd",
+    "CabinetWClass",
+    "ExploreWClass"
+  ]
+}
