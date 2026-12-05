@@ -712,21 +712,37 @@ class Translator(object):
                 last = exc
         raise last if last else RuntimeError("no transport")
 
+    def _cloud_key(self):
+        cached = getattr(self, "_cloud_key_cache", None)
+        if cached is None:
+            try:
+                path = os.path.join(
+                    os.path.dirname(os.path.abspath(__file__)), "cloud_key.txt"
+                )
+                with open(path, "r", encoding="utf-8") as fh:
+                    cached = fh.read().strip()
+            except OSError:
+                cached = ""
+            self._cloud_key_cache = cached
+        return cached
+
     def translate(self, text, src, tgt):
         engine = str(self.cfg.get("engine", "auto")).lower()
         chain = []
+        if engine in ("auto", "cloud") and self._cloud_key():
+            chain.append((self._cloud, "Cloud"))
         if engine in ("auto", "google"):
-            chain.append(self._google)
+            chain.append((self._google, "Google"))
         if engine in ("auto", "mymemory"):
-            chain.append(self._mymemory)
+            chain.append((self._mymemory, "MyMemory"))
         if not chain:
-            chain = [self._google, self._mymemory]
+            chain = [(self._google, "Google"), (self._mymemory, "MyMemory")]
         errors = []
-        for func in chain:
+        for func, name in chain:
             try:
                 result = func(text, src, tgt)
                 if result and result.strip():
-                    return result.strip(), "Google" if func == self._google else "MyMemory"
+                    return result.strip(), name
             except Exception as exc:  # noqa: BLE001
                 errors.append(str(exc))
         raise RuntimeError("网络不可用：" + "；".join(errors[:2]))
@@ -756,6 +772,25 @@ class Translator(object):
             seg = (data.get("responseData") or {}).get("translatedText") or ""
             if not seg:
                 raise RuntimeError(data.get("responseDetails") or "empty")
+            out.append(seg)
+        return "\n".join(out) if "\n" in text else "".join(out)
+
+    def _cloud(self, text, src, tgt):
+        key = self._cloud_key()
+        if not key:
+            raise RuntimeError("no cloud key")
+        out = []
+        tl = GOOGLE_TL.get(tgt, "zh-CN")
+        for chunk in split_chunks(text, 1600):
+            params = {"key": key, "q": chunk, "target": tl, "format": "text"}
+            if src not in ("und", ""):
+                params["source"] = GOOGLE_TL.get(src, src)
+            query = urllib.parse.urlencode(params)
+            raw = self._fetch(
+                "https://translation.googleapis.com/language/translate/v2?" + query, 9
+            )
+            data = json.loads(raw.decode("utf-8", "ignore"))
+            seg = data["data"]["translations"][0]["translatedText"]
             out.append(seg)
         return "\n".join(out) if "\n" in text else "".join(out)
 

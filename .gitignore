@@ -4,3 +4,4 @@ history.json
 *.log
 *.bak
 *.py.new
+cloud_key.txt
